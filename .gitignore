@@ -1,0 +1,36 @@
+# Data rapor, lampiran, dan hasil pengolahan lokal
+/DATA/
+/lokal/
+/outputs/
+/rapor3d-work-*/
+*.xlsx
+*.xlsm
+*.xlsb
+*.xls
+*.ods
+*.csv
+*.tsv
+*.parquet
+*.ndjson
+*.sqlite*
+*.db
+*.docx
+*.pdf
+*.zip
+
+# Kredensial dan konfigurasi lokal
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Berkas sementara Python dan alat pengembangan
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

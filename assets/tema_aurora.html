@@ -1,0 +1,25 @@
+<style>
+[data-testid="stAppViewContainer"]{isolation:isolate;background:#18181c}
+[data-testid="stAppViewContainer"]::before{content:"";position:fixed;inset:-6px;pointer-events:none;z-index:-1;background:center/100% 100% no-repeat url("__AURORA__");filter:blur(7px)}
+[data-testid="stHeader"]{background:transparent}
+[data-testid="stSidebar"]{background:linear-gradient(150deg,#312c42fa,#19191ff5);border-right:1px solid #d5caff26}
+.judul-rapor p{color:#c3bdd2;font-size:.84rem;letter-spacing:.08em;margin:0 0 .65rem}
+.judul-rapor h1{font-size:clamp(2.4rem,4vw,4.6rem);letter-spacing:-.065em;line-height:1.05;margin:0;padding:0 0 .23em}
+.judul-rapor em{font-family:Georgia,serif;color:#c4b6fc;font-weight:400}
+[data-testid="stMetric"],[class*="st-key-kartu-"],[data-testid="stExpander"]{background:linear-gradient(140deg,#e5dfff18,#7972960a 48%,#b8b9e219),#19182094;border:1px solid #e5dfff38;border-radius:18px;box-shadow:inset 0 1px 0 #fff2,0 8px 22px #09081335;backdrop-filter:blur(16px) saturate(125%)}
+[data-testid="stMetric"]{padding:14px 20px}
+[data-testid="stMetricValue"]{color:#d5cbfa}
+[data-testid="stVegaLiteChart"]{overflow-x:auto}
+[data-testid="stVegaLiteChart"] svg.marks :is([aria-roledescription="bar"], .sel_peta_hover_marks > path):hover{
+  stroke:#fff;
+  stroke-width:1px;
+  stroke-linejoin:round;
+  filter:drop-shadow(0 0 2px #ffffffa6) drop-shadow(0 0 5px #ffffff38);
+}
+[data-testid="stMainBlockContainer"]{padding-top:3rem}
+[class*="st-key-kartu-"] h3{font-size:1.04rem;line-height:1.25;padding-top:0}
+[data-testid="stColumn"]:has(.st-key-kartu-heatmap, .st-key-kartu-komposisi) > [data-testid="stVerticalBlock"]{height:100%}
+[data-testid="stLayoutWrapper"]:has(> :is(.st-key-kartu-heatmap, .st-key-kartu-komposisi)),
+:is(.st-key-kartu-heatmap, .st-key-kartu-komposisi){flex:1}
+.judul-rapor p{letter-spacing:normal;margin:0}
+</style>
