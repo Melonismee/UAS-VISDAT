@@ -22,20 +22,12 @@ muat_ulang_modul(versi_pembaca, Path(grafik.__file__).stat().st_mtime_ns)
 PROYEK = Path(__file__).resolve().parent
 ASET = PROYEK / "assets"
 DATA_DASHBOARD = PROYEK / "DATA" / "dashboard"
-SUMBER = {
-    "Rapor awal": (DATA_DASHBOARD / "raport bagus.xlsx", rapor.MAPEL),
-    "Rapor disetarakan": (
-        DATA_DASHBOARD / "rapor_disetarakan.xlsx",
-        rapor.MAPEL_DISETARAKAN,
-    ),
-}
 MAPEL_INTI = ["Agama", "PPKn", "B.Indo", "Mat", "Seni", "PJOK", "BTA"]
 KURIKULUM_TREN = ["K13", "Merdeka"]
 NAMA_MAPEL = {
     "B.Indo": "Bahasa Indonesia",
     "Mat": "Matematika",
     "B.Inggris": "Bahasa Inggris",
-    "B.Banjar": "Bahasa Banjar",
     "Mulok": "Muatan Lokal",
 }
 FILTER = {
@@ -44,6 +36,7 @@ FILTER = {
     "Kurikulum": "Kurikulum",
     "Tingkat": "Tingkat kelas",
     "Rombel": "Rombongan belajar",
+    "Mapel": "Mata pelajaran",
 }
 
 @st.cache_data(show_spinner="Membaca data rapor.")
@@ -51,12 +44,12 @@ def muat_data(path, mapel, versi_berkas, versi_pembaca):
     return rapor.baca_rapor(path, mapel)
 
 
-def angka(nilai, desimal=1):
-    return f"{nilai:,.{desimal}f}".translate(str.maketrans(",.", ".,"))
-
-
 def format_tahun(tahun):
     return tahun.replace("-", "/")
+
+
+def angka(nilai, desimal=1):
+    return f"{nilai:,.{desimal}f}".translate(str.maketrans(",.", ".,"))
 
 
 def reset_filter():
@@ -64,11 +57,41 @@ def reset_filter():
         st.session_state.pop(f"filter_{kolom}", None)
 
 
+def saring_rapor(data, pilihan, daftar_mapel):
+    dimensi = {kolom: isi for kolom, isi in pilihan.items() if kolom != "Mapel"}
+    mapel = pilihan.get("Mapel") or daftar_mapel
+    return rapor.pilih(data, dimensi).dropna(how="all", subset=mapel)
+
+
+def opsi_filter(data, kolom, daftar_mapel):
+    if kolom == "Mapel":
+        ada_nilai = data[daftar_mapel].notna().any()
+        return ada_nilai.index[ada_nilai].tolist()
+    return sorted(data[kolom].dropna().unique())
+
+
+def selaraskan_filter(data, pilihan, daftar_mapel):
+    pilihan["Mapel"] = [mapel for mapel in pilihan["Mapel"] if mapel in daftar_mapel]
+    aktif = saring_rapor(data, pilihan, daftar_mapel)
+    hasil = {}
+    if aktif.empty:
+        aktif = saring_rapor(data, {}, daftar_mapel)
+        for kolom, isi in pilihan.items():
+            tersedia = opsi_filter(aktif, kolom, daftar_mapel)
+            hasil[kolom] = [nilai for nilai in isi if nilai in tersedia]
+            aktif = saring_rapor(aktif, {kolom: hasil[kolom]}, daftar_mapel)
+        return hasil
+    for kolom, isi in pilihan.items():
+        tersedia = opsi_filter(aktif, kolom, daftar_mapel)
+        hasil[kolom] = [nilai for nilai in isi if nilai in tersedia]
+    return hasil
+
+
 def kartu(kolom, kunci, judul, chart, pesan_kosong=None, lebar_tetap=False):
     with kolom.container(border=True, key=f"kartu-{kunci}"):
         st.subheader(judul)
         if chart is None:
-            st.info(pesan_kosong or "Belum ada rapor dengan nilai lengkap pada tujuh mapel inti.")
+            st.info(pesan_kosong or "Belum ada rapor dengan nilai lengkap pada mata pelajaran yang digunakan.")
         else:
             st.altair_chart(chart.properties(background="transparent"), use_container_width=not lebar_tetap)
 
@@ -81,10 +104,8 @@ st.html(
     '<p>SD Negeri Kuripan 2 Banjarmasin</p></div>'
 )
 
-opsi_sumber = list(SUMBER)
-indeks_sumber = next((i for i, (path, _) in enumerate(SUMBER.values()) if path.is_file()), 0)
-nama_sumber = st.sidebar.selectbox("Sumber data", opsi_sumber, index=indeks_sumber, key="sumber_data")
-berkas, daftar_mapel = SUMBER[nama_sumber]
+berkas = DATA_DASHBOARD / "rapor_disetarakan.xlsx"
+daftar_mapel = rapor.MAPEL_DISETARAKAN
 if not berkas.is_file():
     st.info(f"Simpan berkas rapor lokal di `{berkas.relative_to(PROYEK).as_posix()}` untuk menampilkan dashboard.")
     st.stop()
@@ -100,38 +121,40 @@ if "Rombel" not in data.columns:
     data = data.assign(Rombel=rombel)
 
 st.sidebar.header("Filter")
-st.sidebar.caption("Kosongkan pilihan untuk melihat seluruh data.")
+st.sidebar.caption("Opsi menyesuaikan filter lain. Kosongkan suatu filter untuk memperluas pilihan.")
 pilihan = {
-    kolom: st.sidebar.multiselect(
-        label, sorted(data[kolom].dropna().unique()), key=f"filter_{kolom}",
-        format_func=format_tahun if kolom == "Tahun" else str,
-        placeholder="Semua",
-    )
-    for kolom, label in FILTER.items() if kolom != "Rombel"
+    kolom: st.session_state.get(f"filter_{kolom}", []) for kolom in FILTER
 }
-
-data_rombel = rapor.pilih(data, {"Tingkat": pilihan["Tingkat"]})
-opsi_rombel = sorted(data_rombel["Rombel"].dropna().unique())
-rombel_aktif = st.session_state.get("filter_Rombel", [])
-rombel_tersedia = [rombel for rombel in rombel_aktif if rombel in opsi_rombel]
-if rombel_tersedia != rombel_aktif:
-    st.session_state["filter_Rombel"] = rombel_tersedia
-pilihan["Rombel"] = st.sidebar.multiselect(
-    FILTER["Rombel"], opsi_rombel, key="filter_Rombel",
-    placeholder="Semua" if opsi_rombel else "Tidak ada rombel",
-    disabled=not opsi_rombel,
-)
+pilihan = selaraskan_filter(data, pilihan, daftar_mapel)
+format_opsi = {"Tahun": format_tahun, "Mapel": lambda mapel: NAMA_MAPEL.get(mapel, mapel)}
+for kolom, label in FILTER.items():
+    filter_lain = {nama: isi for nama, isi in pilihan.items() if nama != kolom}
+    tersedia = opsi_filter(saring_rapor(data, filter_lain, daftar_mapel), kolom, daftar_mapel)
+    kunci = f"filter_{kolom}"
+    st.session_state[kunci] = pilihan[kolom]
+    st.sidebar.multiselect(
+        label, tersedia, key=kunci, format_func=format_opsi.get(kolom, str),
+        placeholder="Semua" if tersedia else "Tidak ada pilihan", disabled=not tersedia,
+    )
 st.sidebar.button("Reset filter", on_click=reset_filter, use_container_width=True)
 
-lingkup = rapor.pilih(data, pilihan)
-lingkup = lingkup.loc[lingkup[daftar_mapel].notna().any(axis=1)]
+mapel_dipilih = pilihan["Mapel"]
+mapel_tampil = mapel_dipilih or daftar_mapel
+mapel_rerata = mapel_dipilih or MAPEL_INTI
+basis_rerata = "mapel terpilih" if mapel_dipilih else "tujuh mapel inti"
+judul_rerata = f"Rata-rata {basis_rerata}"
+if len(mapel_dipilih) == 1:
+    basis_rerata = NAMA_MAPEL.get(mapel_dipilih[0], mapel_dipilih[0])
+    judul_rerata = f"Nilai {basis_rerata}"
+
+lingkup = saring_rapor(data, pilihan, daftar_mapel)
 if lingkup.empty:
     st.info("Tidak ada catatan rapor dengan nilai untuk kombinasi filter ini.")
     st.stop()
 
-nilai = lingkup.melt(value_vars=daftar_mapel, var_name="Mapel", value_name="Nilai").dropna(subset=["Nilai"])
-inti = lingkup.dropna(subset=MAPEL_INTI).copy()
-inti["Nilai"] = inti[MAPEL_INTI].mean(axis=1)
+nilai = lingkup.melt(value_vars=mapel_tampil, var_name="Mapel", value_name="Nilai").dropna(subset=["Nilai"])
+inti = lingkup.dropna(subset=mapel_rerata).copy()
+inti["Nilai"] = inti[mapel_rerata].mean(axis=1)
 inti["TahunAjaran"] = inti["Tahun"].map(format_tahun)
 tahun_ringkas = inti["TahunAjaran"].str.replace(r"^(\d{4}/)\d{2}(\d{2})$", r"\1\2", regex=True)
 inti["Periode"] = "Smt " + inti["Semester"] + "  " + tahun_ringkas
@@ -149,11 +172,10 @@ indikator[0].metric("Catatan rapor", angka(len(lingkup), 0))
 indikator[1].metric("Tahun ajaran", lingkup["Tahun"].nunique())
 indikator[2].metric("Mata pelajaran", len(ranking))
 indikator[3].metric(
-    "Rata-rata semua mapel",
-    angka(lingkup[daftar_mapel].mean(axis=1).mean()),
-    help="Nilai semua mapel yang tersedia dirata-ratakan per rapor. Setiap rapor berbobot sama.",
+    "Rata-rata mapel terpilih" if mapel_dipilih else "Rata-rata semua mapel",
+    angka(lingkup[mapel_tampil].mean(axis=1).mean()),
+    help="Nilai mapel dalam cakupan pilihan dirata-ratakan per rapor. Setiap rapor berbobot sama.",
 )
-
 baris_waktu = st.columns(2)
 tren = kelompok_kurikulum.agg(
     Mean="mean", Median="median",
@@ -164,8 +186,8 @@ if not tren.empty:
     tren["Baris"] = tren["Periode"] + "  " + tren["Kurikulum"]
 kartu(
     baris_waktu[0], "tren", "Mean dan median nilai per semester",
-    grafik.boxplot_kurikulum(tren) if not tren.empty else None,
-    pesan_kosong="Belum ada rapor K13 atau Merdeka dengan nilai lengkap pada tujuh mapel inti.",
+    grafik.boxplot_kurikulum(tren, f"{judul_rerata} per rapor") if not tren.empty else None,
+    pesan_kosong=f"Belum ada rapor K13 atau Merdeka dengan nilai lengkap pada {basis_rerata}.",
 )
 
 tren_semester = inti.groupby(kelompok_semester, as_index=False)["Nilai"].agg(Rerata="mean", Jumlah="size")
@@ -184,8 +206,7 @@ kartu(
 )
 
 baris_peta = st.columns(2)
-mapel_tetap_tampil = ("IPAS",) if nama_sumber == "Rapor disetarakan" else ()
-snapshot = rapor.ringkas_peta_tingkat(lingkup, daftar_mapel, mapel_tetap_tampil)
+snapshot = rapor.ringkas_peta_tingkat(lingkup, mapel_tampil, mapel_dipilih or ("IPAS",))
 if snapshot.empty:
     kartu(
         baris_peta[0], "heatmap", "Peta nilai per tingkat", None,
@@ -194,7 +215,7 @@ if snapshot.empty:
 else:
     tingkat = sorted(snapshot["Tingkat"].unique())
     mapel_tersedia = set(snapshot["Mapel"])
-    mapel_peta = [mapel for mapel in daftar_mapel if mapel in mapel_tersedia]
+    mapel_peta = [mapel for mapel in mapel_tampil if mapel in mapel_tersedia]
     kartu(
         baris_peta[0], "heatmap", "Peta nilai per tingkat",
         grafik.peta_nilai_kelas(snapshot, tingkat, mapel_peta),
@@ -211,16 +232,20 @@ diagram_komposisi = grafik.komposisi_mapel(
 kartu(baris_peta[1], "komposisi", "Komposisi nilai per mata pelajaran", diagram_komposisi)
 
 pencar = None
-if not inti.empty:
+if not inti.empty and len(mapel_rerata) > 1:
     titik_rapor = inti[["Tahun", "Semester", "Tingkat", "Nilai"]].rename(
         columns={"Nilai": "Rerata"},
     )
-    nilai_inti = inti[MAPEL_INTI]
+    nilai_inti = inti[mapel_rerata]
     titik_rapor["Rentang"] = nilai_inti.max(axis=1) - nilai_inti.min(axis=1)
     titik_rapor["Tahun"] = titik_rapor["Tahun"].map(format_tahun)
     titik_rapor["Tingkat"] = titik_rapor["Tingkat"].fillna("Belum tercatat")
-    pencar = grafik.scatter_seluruh_rapor(titik_rapor)
-kartu(st, "scatter-rapor", "Rata-rata dan rentang nilai rapor", pencar)
+    pencar = grafik.scatter_seluruh_rapor(titik_rapor, judul_rerata)
+kartu(
+    st, "scatter-rapor", "Rata-rata dan rentang nilai rapor", pencar,
+    pesan_kosong="Pilih minimal dua mata pelajaran untuk melihat rentang nilai dalam satu rapor."
+    if len(mapel_rerata) == 1 else None,
+)
 
 with st.expander("Sumber data dan cara baca"):
     st.markdown(
@@ -228,21 +253,20 @@ with st.expander("Sumber data dan cara baca"):
         "Sel kosong, nilai estimasi bertanda kuning muda, dan nilai belum terverifikasi bertanda merah "
         "dikeluarkan dari perhitungan."
     )
-    if nama_sumber == "Rapor disetarakan":
-        st.markdown(
-            "Pada data penyetaraan, IPAS memakai nilai IPAS asli atau rata-rata IPA dan IPS "
-            "jika keduanya tersedia. Muatan Lokal mengambil nilai PLH atau Bahasa Banjar yang tersedia. "
-            "Pada peta, tanda hubung (-) menandai sel IPAS yang datanya tidak tersedia."
-        )
     st.markdown(
-        "Kartu rata-rata menggunakan seluruh nilai mapel yang tersedia pada setiap rapor, "
+        "Pada data penyetaraan, IPAS memakai nilai IPAS asli atau rata-rata IPA dan IPS "
+        "jika keduanya tersedia. Muatan Lokal mengambil nilai PLH atau Bahasa Banjar yang tersedia. "
+        "Pada peta, tanda hubung (-) menandai sel IPAS yang datanya tidak tersedia."
+    )
+    st.markdown(
+        "Kartu rata-rata menggunakan nilai yang tersedia dari mapel dalam cakupan pilihan, "
         "dengan bobot yang sama untuk setiap rapor. "
-        "Grafik per semester, histogram, dan diagram pencar memakai rata-rata per rapor "
-        "dari tujuh mapel inti yang lengkap: Agama, PPKn, Bahasa Indonesia, Matematika, Seni, PJOK, dan BTA. "
+        f"Grafik per semester, histogram, diagram pencar, dan perbandingan kurikulum memakai rapor "
+        f"dengan nilai lengkap pada {basis_rerata}. "
         "Perubahan antarperiode menggambarkan kelompok rapor yang tersedia."
     )
     st.markdown(
-        "Pada diagram pencar, setiap titik mewakili satu rapor dengan nilai lengkap pada tujuh mapel inti. "
+        f"Pada diagram pencar, setiap titik mewakili satu rapor dengan nilai lengkap pada {basis_rerata}. "
         "Sumbu mendatar menunjukkan rata-rata. Sumbu tegak menunjukkan selisih antara nilai tertinggi "
-        "dan terendah pada tujuh mapel tersebut. Warna menunjukkan tingkat kelas."
+        "dan terendah untuk mapel dalam perhitungan. Warna menunjukkan tingkat kelas."
     )

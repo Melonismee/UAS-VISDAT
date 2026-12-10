@@ -11,14 +11,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Buat folder `DATA/dashboard/` dan letakkan minimal satu berkas rapor di dalamnya.
-
-| Pilihan sumber data | Lokasi berkas lokal |
-| --- | --- |
-| Rapor awal | `DATA/dashboard/raport bagus.xlsx` |
-| Rapor disetarakan | `DATA/dashboard/rapor_disetarakan.xlsx` |
-
-Berkas rapor disimpan secara lokal dan dikecualikan oleh `.gitignore`. Dashboard akan menampilkan petunjuk penempatan berkas saat sumber data yang dipilih belum tersedia.
+Letakkan berkas rapor disetarakan di `DATA/dashboard/rapor_disetarakan.xlsx`. Berkas ini disimpan secara lokal dan dikecualikan oleh `.gitignore`. Dashboard menampilkan petunjuk penempatan berkas jika data belum tersedia.
 
 ## Struktur proyek
 

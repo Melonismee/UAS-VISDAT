@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "no-ai-design-slop": {
+      "commit": "21f7db3bd4c067dfdb921576f8742c39b1075c6c",
+      "computedHash": "9c83a9f3855b69dab04224cec2bfc821107d3f0d1da2f5584bdfc550807446b3",
+      "ref": "main",
+      "skillPath": "agent-skills/ui/no-ai-design-slop/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

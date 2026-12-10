@@ -5,17 +5,17 @@ def sumbu_semester(data, kolom):
     return alt.X(
         f"{kolom}:N", title=None, sort=data[kolom].tolist(),
         axis=alt.Axis(
-            labelAngle=0, labelExpr="slice(split(datum.label, '  '), 0, 2)",
-            labelFontSize=10, labelLineHeight=12, labelPadding=8,
+            labelAngle=0,
+            labelExpr="[replace(split(datum.label, '  ')[0], 'Smt ', 'S'), substring(split(datum.label, '  ')[1], 2)]",
+            labelFontSize=10, labelLineHeight=12, labelPadding=8, labelSeparation=1,
             labelFlush=False, labelOverlap="greedy",
         ),
     )
 
 
-def boxplot_kurikulum(data):
+def boxplot_kurikulum(data, judul_sumbu="Rata-rata tujuh mapel inti per rapor"):
     batas = min(60, int(data["Minimum"].min() // 5) * 5)
     skala = alt.Scale(domain=[batas, 100], nice=False)
-    judul_sumbu = "Rata-rata tujuh mapel inti per rapor"
     dasar = alt.Chart(data).encode(
         x=sumbu_semester(data, "Baris"),
         tooltip=[
@@ -117,7 +117,7 @@ def sebaran_rapor(data):
     )
 
 
-def scatter_seluruh_rapor(data):
+def scatter_seluruh_rapor(data, judul_sumbu="Rata-rata tujuh mapel inti"):
     batas = min(55, float(data["Rerata"].min()))
     palet = {
         "1": "#B5A0F0", "2": "#83BADB", "3": "#ACCA81", "4": "#F2C47D",
@@ -130,7 +130,7 @@ def scatter_seluruh_rapor(data):
         .mark_circle(size=35, opacity=0.55)
         .encode(
             x=alt.X(
-                "Rerata:Q", title="Rata-rata tujuh mapel inti",
+                "Rerata:Q", title=judul_sumbu,
                 scale=alt.Scale(domain=[batas, 100]),
             ),
             y=alt.Y("Rentang:Q", title="Rentang nilai (poin)", scale=alt.Scale(zero=True)),
