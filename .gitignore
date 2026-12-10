@@ -17,6 +17,7 @@
 *.docx
 *.pdf
 *.zip
+.agents/
 
 # Kredensial dan konfigurasi lokal
 .env
